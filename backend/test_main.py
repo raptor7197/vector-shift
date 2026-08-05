@@ -1,0 +1,97 @@
+from fastapi.testclient import TestClient
+
+from main import app, is_dag, PipelineNode, PipelineEdge
+
+client = TestClient(app)
+
+
+def test_ping():
+    response = client.get('/')
+    assert response.status_code == 200
+    assert response.json() == {'Ping': 'Pong'}
+
+
+def _node(node_id):
+    return PipelineNode(id=node_id)
+
+
+def _edge(source, target):
+    return PipelineEdge(source=source, target=target)
+
+
+def test_empty_pipeline_is_dag():
+    assert is_dag([], []) is True
+
+
+def test_single_node_is_dag():
+    assert is_dag([_node('a')], []) is True
+
+
+def test_linear_pipeline_is_dag():
+    nodes = [_node('a'), _node('b'), _node('c')]
+    edges = [_edge('a', 'b'), _edge('b', 'c')]
+    assert is_dag(nodes, edges) is True
+
+
+def test_cycle_is_not_dag():
+    nodes = [_node('a'), _node('b')]
+    edges = [_edge('a', 'b'), _edge('b', 'a')]
+    assert is_dag(nodes, edges) is False
+
+
+def test_longer_cycle_is_not_dag():
+    nodes = [_node('a'), _node('b'), _node('c'), _node('d')]
+    edges = [_edge('a', 'b'), _edge('b', 'c'), _edge('c', 'd'), _edge('d', 'a')]
+    assert is_dag(nodes, edges) is False
+
+
+def test_self_loop_is_not_dag():
+    assert is_dag([_node('a')], [_edge('a', 'a')]) is False
+
+
+def test_duplicate_edges_still_dag():
+    nodes = [_node('a'), _node('b')]
+    edges = [_edge('a', 'b'), _edge('a', 'b')]
+    assert is_dag(nodes, edges) is True
+
+
+def test_dangling_edge_reference():
+    assert is_dag([_node('a')], [_edge('a', 'missing')]) is True
+
+
+def test_diamond_is_dag():
+    nodes = [_node('a'), _node('b'), _node('c'), _node('d')]
+    edges = [_edge('a', 'b'), _edge('a', 'c'), _edge('b', 'd'), _edge('c', 'd')]
+    assert is_dag(nodes, edges) is True
+
+
+def test_parse_endpoint_counts_and_dag():
+    payload = {
+        'nodes': [
+            {'id': 'customInput-1', 'type': 'customInput', 'data': {'inputName': 'x'}},
+            {'id': 'text-1', 'type': 'text', 'data': {'text': '{{input}}'}},
+            {'id': 'customOutput-1', 'type': 'customOutput', 'data': {}},
+        ],
+        'edges': [
+            {'source': 'customInput-1', 'target': 'text-1'},
+            {'source': 'text-1', 'target': 'customOutput-1'},
+        ],
+    }
+    response = client.post('/pipelines/parse', json=payload)
+    assert response.status_code == 200
+    assert response.json() == {'num_nodes': 3, 'num_edges': 2, 'is_dag': True}
+
+
+def test_parse_endpoint_detects_cycle():
+    payload = {
+        'nodes': [{'id': 'a'}, {'id': 'b'}],
+        'edges': [{'source': 'a', 'target': 'b'}, {'source': 'b', 'target': 'a'}],
+    }
+    response = client.post('/pipelines/parse', json=payload)
+    assert response.status_code == 200
+    assert response.json() == {'num_nodes': 2, 'num_edges': 2, 'is_dag': False}
+
+
+def test_parse_endpoint_rejects_malformed_payload():
+    response = client.post('/pipelines/parse', json={'nodes': [{'id': 'a'}], 'edges': [{'source': 'a'}]})
+    assert response.status_code == 422
