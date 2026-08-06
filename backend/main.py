@@ -1,31 +1,38 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[
+        origin.strip()
+        for origin in os.environ.get(
+            "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+        ).split(",")
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 
 class PipelineNode(BaseModel):
-    id: str
-    type: str | None = None
-    data: dict | None = None
+    id: str = Field(min_length=1, max_length=128)
+    type: str | None = Field(default=None, max_length=128)
+    data: dict | None = Field(default=None, max_length=1000)
 
 
 class PipelineEdge(BaseModel):
-    source: str
-    target: str
+    source: str = Field(min_length=1, max_length=128)
+    target: str = Field(min_length=1, max_length=128)
 
 
 class Pipeline(BaseModel):
-    nodes: list[PipelineNode]
-    edges: list[PipelineEdge]
+    nodes: list[PipelineNode] = Field(max_length=10_000)
+    edges: list[PipelineEdge] = Field(max_length=50_000)
 
 
 def is_dag(nodes: list[PipelineNode], edges: list[PipelineEdge]) -> bool:

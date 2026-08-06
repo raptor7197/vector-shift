@@ -109,3 +109,27 @@ def test_parse_endpoint_detects_cycle():
 def test_parse_endpoint_rejects_malformed_payload():
     response = client.post('/pipelines/parse', json={'nodes': [{'id': 'a'}], 'edges': [{'source': 'a'}]})
     assert response.status_code == 422
+
+
+def test_parse_endpoint_rejects_empty_node_id():
+    response = client.post('/pipelines/parse', json={'nodes': [{'id': ''}], 'edges': []})
+    assert response.status_code == 422
+
+
+def test_parse_endpoint_rejects_overlong_node_id():
+    response = client.post('/pipelines/parse', json={'nodes': [{'id': 'x' * 129}], 'edges': []})
+    assert response.status_code == 422
+
+
+def test_parse_endpoint_rejects_overlong_node_type():
+    response = client.post('/pipelines/parse', json={'nodes': [{'id': 'a', 'type': 'x' * 129}], 'edges': []})
+    assert response.status_code == 422
+
+
+def test_parse_endpoint_rejects_too_many_edges():
+    payload = {
+        'nodes': [{'id': f'n{i}'} for i in range(5)],
+        'edges': [{'source': f'n{i % 5}', 'target': f'n{(i + 1) % 5}'} for i in range(50_001)],
+    }
+    response = client.post('/pipelines/parse', json=payload)
+    assert response.status_code == 422
