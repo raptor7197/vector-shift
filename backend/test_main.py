@@ -55,8 +55,22 @@ def test_duplicate_edges_still_dag():
     assert is_dag(nodes, edges) is True
 
 
-def test_dangling_edge_reference():
-    assert is_dag([_node('a')], [_edge('a', 'missing')]) is True
+def test_dangling_edge_reference_is_rejected():
+    assert is_dag([_node('a')], [_edge('a', 'missing')]) is False
+
+
+def test_duplicate_node_ids_are_rejected():
+    assert is_dag([_node('a'), _node('a')], []) is False
+
+
+def test_parse_endpoint_rejects_dangling_edge():
+    payload = {
+        'nodes': [{'id': 'a'}],
+        'edges': [{'source': 'a', 'target': 'ghost'}],
+    }
+    response = client.post('/pipelines/parse', json=payload)
+    assert response.status_code == 200
+    assert response.json()['is_dag'] is False
 
 
 def test_diamond_is_dag():
