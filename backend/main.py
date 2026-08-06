@@ -29,13 +29,17 @@ class Pipeline(BaseModel):
 
 
 def is_dag(nodes: list[PipelineNode], edges: list[PipelineEdge]) -> bool:
-    node_ids = {node.id for node in nodes}
-    for edge in edges:
-        node_ids.add(edge.source)
-        node_ids.add(edge.target)
+    node_ids = [node.id for node in nodes]
+    if len(set(node_ids)) != len(node_ids):
+        return False  # duplicate node ids -> invalid graph
 
-    indegree = {node_id: 0 for node_id in node_ids}
-    adjacency = {node_id: [] for node_id in node_ids}
+    declared = set(node_ids)
+    for edge in edges:
+        if edge.source not in declared or edge.target not in declared:
+            return False  # dangling edge -> not a valid pipeline
+
+    indegree = {node_id: 0 for node_id in declared}
+    adjacency = {node_id: [] for node_id in declared}
 
     for edge in edges:
         indegree[edge.target] += 1
@@ -52,7 +56,7 @@ def is_dag(nodes: list[PipelineNode], edges: list[PipelineEdge]) -> bool:
             if indegree[neighbor] == 0:
                 queue.append(neighbor)
 
-    return processed == len(node_ids)
+    return processed == len(declared)
 
 
 @app.get('/')
