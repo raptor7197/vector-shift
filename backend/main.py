@@ -10,7 +10,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         origin.strip()
-        for origin in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",")
+        for origin in os.environ.get(
+            "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+        ).split(",")
     ],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
@@ -19,7 +21,7 @@ app.add_middleware(
 
 class PipelineNode(BaseModel):
     id: str = Field(min_length=1, max_length=128)
-    type: str | None = None
+    type: str | None = Field(default=None, max_length=128)
     data: dict | None = Field(default=None, max_length=1000)
 
 

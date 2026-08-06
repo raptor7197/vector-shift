@@ -107,6 +107,11 @@ def test_parse_endpoint_rejects_overlong_node_id():
     assert response.status_code == 422
 
 
+def test_parse_endpoint_rejects_overlong_node_type():
+    response = client.post('/pipelines/parse', json={'nodes': [{'id': 'a', 'type': 'x' * 129}], 'edges': []})
+    assert response.status_code == 422
+
+
 def test_parse_endpoint_rejects_too_many_edges():
     payload = {
         'nodes': [{'id': f'n{i}'} for i in range(5)],
